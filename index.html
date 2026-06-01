@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Toolkit</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0b;
+  --surface: #111113;
+  --surface2: #18181c;
+  --surface3: #1f1f25;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.13);
+  --text: #f0efe8;
+  --muted: #888880;
+  --accent: #c8f060;
+  --accent2: #60c8f0;
+  --accent3: #f060a8;
+  --danger: #f06060;
+  --radius: 12px;
+  --radius-lg: 18px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'DM Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 3px; }
+
+/* LAYOUT */
+.app { display: flex; min-height: 100vh; }
+
+/* SIDEBAR */
+.sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  z-index: 100;
+  transition: transform 0.25s;
+}
+.sidebar-logo {
+  padding: 1.5rem 1.25rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-logo span {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--accent);
+  letter-spacing: -0.5px;
+}
+.sidebar-logo small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+.nav { flex: 1; padding: 1rem 0.75rem; display: flex; flex-direction: column; gap: 2px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+  transition: all 0.15s;
+  border: none; background: none; text-align: left; width: 100%;
+  font-family: 'DM Mono', monospace;
+}
+.nav-item:hover { background: var(--surface2); color: var(--text); }
+.nav-item.active { background: rgba(200,240,96,0.1); color: var(--accent); }
+.nav-item .nav-icon { font-size: 16px; flex-shrink: 0; }
+.nav-section { font-size: 10px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; padding: 12px 12px 4px; }
+
+.api-bar {
+  padding: 1rem 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.api-bar label { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; display: block; margin-bottom: 6px; }
+.api-input-wrap { position: relative; }
+.api-input-wrap input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  padding: 7px 32px 7px 10px;
+  font-size: 11px;
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+  outline: none;
+}
+.api-input-wrap input:focus { border-color: var(--accent); }
+.api-eye {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px;
+  padding: 0;
+}
+.api-status { font-size: 10px; margin-top: 5px; }
+.api-status.ok { color: var(--accent); }
+.api-status.err { color: var(--danger); }
+
+/* MAIN */
+.main {
+  margin-left: 220px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* TOPBAR */
+.topbar {
+  padding: 1rem 2rem;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--surface);
+  position: sticky; top: 0; z-index: 50;
+}
+.topbar-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; }
+.topbar-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.topbar-actions { display: flex; gap: 8px; }
+
+/* PAGES */
+.page { display: none; flex: 1; padding: 2rem; }
+.page.active { display: flex; flex-direction: column; gap: 1.5rem; }
+
+/* WELCOME */
+.hero {
+  background: linear-gradient(135deg, var(--surface2) 0%, var(--surface3) 100%);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 3rem;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  top: -80px; right: -80px;
+  width: 280px; height: 280px;
+  background: radial-gradient(circle, rgba(200,240,96,0.12) 0%, transparent 70%);
+  pointer-events: none;
+}
+.hero-tag { font-size: 11px; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
+.hero h1 { font-family: 'Syne', sans-serif; font-size: 36px; font-weight: 800; line-height: 1.15; margin-bottom: 1rem; }
+.hero h1 em { color: var(--accent); font-style: normal; }
+.hero p { font-size: 14px; color: var(--muted); max-width: 500px; line-height: 1.8; }
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+.tool-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+.tool-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent 70%, rgba(255,255,255,0.02));
+  pointer-events: none;
+}
+.tool-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+.tool-card:hover .tool-card-icon { transform: scale(1.1); }
+.tool-card-icon { font-size: 28px; margin-bottom: 12px; transition: transform 0.2s; display: block; }
+.tool-card h3 { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+.tool-card p { font-size: 12px; color: var(--muted); line-height: 1.7; }
+.tool-card .arrow { position: absolute; top: 1rem; right: 1rem; color: var(--muted); font-size: 18px; transition: all 0.2s; }
+.tool-card:hover .arrow { color: var(--accent); transform: translate(2px, -2px); }
+.tool-card[data-accent="green"] { border-color: rgba(200,240,96,0.15); }
+.tool-card[data-accent="blue"] { border-color: rgba(96,200,240,0.15); }
+.tool-card[data-accent="pink"] { border-color: rgba(240,96,168,0.15); }
+.tool-card[data-accent="orange"] { border-color: rgba(240,160,60,0.15); }
+
+/* CARDS / PANELS */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.panel-header {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--surface2);
+}
+.panel-header h2 { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; }
+.panel-body { padding: 1.5rem; }
+
+/* BUTTONS */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 18px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-family: 'DM Mono', monospace;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s;
+  font-weight: 400;
+}
+.btn-primary { background: var(--accent); color: #0a0a0b; }
+.btn-primary:hover { background: #d8ff70; }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border2); }
+.btn-secondary:hover { background: var(--surface3); }
+.btn-danger { background: rgba(240,96,96,0.15); color: var(--danger); border: 1px solid rgba(240,96,96,0.2); }
+.btn-danger:hover { background: rgba(240,96,96,0.25); }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-icon { padding: 8px; }
+
+/* INPUTS */
+.input-group { display: flex; flex-direction: column; gap: 6px; }
+.input-label { font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+textarea, input[type=text], select {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+  outline: none;
+  transition: border-color 0.15s;
+  width: 100%;
+}
+textarea:focus, input[type=text]:focus, select:focus { border-color: var(--accent); }
+textarea { resize: vertical; min-height: 100px; }
+select option { background: var(--surface2); }
+
+/* CHAT */
+.chat-layout { display: flex; flex-direction: column; height: calc(100vh - 200px); min-height: 500px; }
+.chat-messages {
+  flex: 1; overflow-y: auto;
+  padding: 1.5rem;
+  display: flex; flex-direction: column; gap: 1rem;
+}
+.msg { display: flex; gap: 12px; max-width: 85%; animation: fadeUp 0.2s ease; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.msg.user { align-self: flex-end; flex-direction: row-reverse; }
+.msg-avatar {
+  width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 600;
+}
+.msg.user .msg-avatar { background: var(--accent); color: #0a0a0b; font-family: 'Syne', sans-serif; }
+.msg.ai .msg-avatar { background: var(--surface3); border: 1px solid var(--border2); }
+.msg-bubble {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.msg.user .msg-bubble { background: rgba(200,240,96,0.12); border: 1px solid rgba(200,240,96,0.2); }
+.msg.ai .msg-bubble { background: var(--surface2); border: 1px solid var(--border); }
+.msg.ai .msg-bubble.loading { color: var(--muted); }
+.chat-input-bar {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border);
+  display: flex; gap: 10px; align-items: flex-end;
+  background: var(--surface2);
+}
+.chat-input-bar textarea {
+  flex: 1; min-height: 44px; max-height: 160px;
+  padding: 10px 14px; resize: none; line-height: 1.5;
+}
+.chat-toolbar { padding: 0.75rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.model-select { width: auto; padding: 5px 10px; font-size: 12px; }
+.system-toggle { font-size: 12px; color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.system-prompt-area { padding: 0 1.5rem 0.75rem; display: none; }
+.system-prompt-area.show { display: block; }
+.system-prompt-area textarea { min-height: 70px; font-size: 12px; }
+.token-count { font-size: 11px; color: var(--muted); margin-left: auto; }
+
+/* VISION / ANALYZER */
+.upload-zone {
+  border: 2px dashed var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 3rem 2rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(200,240,96,0.04); }
+.upload-zone input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.upload-icon { font-size: 36px; margin-bottom: 12px; display: block; }
+.upload-text { font-size: 14px; color: var(--muted); }
+.upload-text strong { color: var(--text); }
+.preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px,1fr)); gap: 10px; }
+.preview-item { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); aspect-ratio: 1; }
+.preview-item img { width: 100%; height: 100%; object-fit: cover; }
+.preview-remove { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.7); border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-size: 12px; color: white; display: flex; align-items: center; justify-content: center; }
+
+/* DOCUMENT SUMMARIZER */
+.doc-drop {
+  border: 2px dashed var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 2.5rem;
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.2s;
+}
+.doc-drop:hover, .doc-drop.drag { border-color: var(--accent2); background: rgba(96,200,240,0.04); }
+.doc-drop input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.doc-info { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+.doc-info-icon { font-size: 24px; }
+.doc-info-name { font-size: 13px; }
+.doc-info-size { font-size: 11px; color: var(--muted); }
+.summary-output {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  font-size: 13px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  min-height: 120px;
+  color: var(--text);
+}
+
+/* INVOICE */
+.inv-drop {
+  border: 2px dashed var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.2s;
+}
+.inv-drop:hover, .inv-drop.drag { border-color: var(--accent3); background: rgba(240,96,168,0.04); }
+.inv-drop input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.inv-table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); }
+.inv-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.inv-table th { background: var(--surface2); padding: 9px 12px; text-align: left; font-size: 11px; color: var(--muted); letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
+.inv-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); }
+.inv-table tr:last-child td { border-bottom: none; }
+.inv-table tr:hover td { background: rgba(255,255,255,0.02); }
+.inv-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.inv-table tfoot td { background: var(--surface2); font-weight: 500; border-top: 1px solid var(--border2); }
+.vat-pill { font-size: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(200,240,96,0.15); color: var(--accent); }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); gap: 10px; }
+.stat-box { background: var(--surface2); border-radius: var(--radius); padding: 1rem; border: 1px solid var(--border); }
+.stat-box-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+.stat-box-val { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 700; }
+.stat-box-val.green { color: var(--accent); }
+.stat-box-val.blue { color: var(--accent2); }
+.stat-box-val.pink { color: var(--accent3); }
+
+/* PROGRESS / STATUS */
+.status-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+}
+.status-bar.hidden { display: none; }
+.status-bar.ok { border-color: rgba(200,240,96,0.3); color: var(--accent); }
+.status-bar.err { border-color: rgba(240,96,96,0.3); color: var(--danger); }
+.spinner {
+  width: 14px; height: 14px;
+  border: 2px solid var(--surface3);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* MISC */
+.row { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+.row-spread { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.section-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 1rem; }
+.tag { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border2); color: var(--muted); }
+.divider { height: 1px; background: var(--border); margin: 1rem 0; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+@media (max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
+.options-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; }
+.option-pill {
+  padding: 6px 14px; border-radius: 999px;
+  font-size: 12px; cursor: pointer;
+  border: 1px solid var(--border2);
+  background: var(--surface2); color: var(--muted);
+  transition: all 0.15s; font-family: 'DM Mono', monospace;
+}
+.option-pill:hover, .option-pill.active { border-color: var(--accent); color: var(--accent); background: rgba(200,240,96,0.08); }
+.copy-btn { cursor: pointer; background: none; border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; transition: all 0.15s; }
+.copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* HAMBURGER */
+.hamburger { display: none; background: none; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; color: var(--text); cursor: pointer; font-size: 18px; }
+
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .main { margin-left: 0; }
+  .hamburger { display: flex; }
+  .hero h1 { font-size: 26px; }
+  .two-col { grid-template-columns: 1fr; }
+  .page { padding: 1rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <span>✦ AI Toolkit</span>
+      <small>Powered by Claude</small>
+    </div>
+    <nav class="nav">
+      <div class="nav-section">Tools</div>
+      <button class="nav-item active" onclick="showPage('home')" id="nav-home">
+        <span class="nav-icon">⌂</span> Home
+      </button>
+      <button class="nav-item" onclick="showPage('chat')" id="nav-chat">
+        <span class="nav-icon">◈</span> AI Chat
+      </button>
+      <button class="nav-item" onclick="showPage('vision')" id="nav-vision">
+        <span class="nav-icon">◉</span> Image Analyzer
+      </button>
+      <button class="nav-item" onclick="showPage('docs')" id="nav-docs">
+        <span class="nav-icon">◎</span> Doc Summarizer
+      </button>
+      <button class="nav-item" onclick="showPage('invoice')" id="nav-invoice">
+        <span class="nav-icon">◇</span> Invoice Reader
+      </button>
+    </nav>
+    <div class="api-bar">
+      <label>API Key</label>
+      <div class="api-input-wrap">
+        <input type="password" id="apiKeyInput" placeholder="sk-ant-..." oninput="saveApiKey()" />
+        <button class="api-eye" onclick="toggleApiVisibility()">👁</button>
+      </div>
+      <p class="api-status" id="apiStatus">Enter your API key above</p>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="hamburger" onclick="toggleSidebar()">☰</button>
+        <div>
+          <div class="topbar-title" id="pageTitle">Home</div>
+          <div class="topbar-sub" id="pageSub">All AI tools in one place</div>
+        </div>
+      </div>
+      <div class="topbar-actions" id="topbarActions"></div>
+    </header>
+
+    <!-- HOME -->
+    <div class="page active" id="page-home">
+      <div class="hero">
+        <div class="hero-tag">✦ All tools · One place</div>
+        <h1>Your personal<br><em>AI toolkit</em></h1>
+        <p>Chat with Claude, analyze images, summarize documents, and extract invoice data — all powered by your own API key.</p>
+      </div>
+      <div class="tool-grid">
+        <div class="tool-card" data-accent="green" onclick="showPage('chat')">
+          <span class="tool-card-icon">◈</span>
+          <span class="arrow">↗</span>
+          <h3>AI Chat</h3>
+          <p>Converse with Claude. Custom system prompts, model selection, chat history.</p>
+        </div>
+        <div class="tool-card" data-accent="blue" onclick="showPage('vision')">
+          <span class="tool-card-icon">◉</span>
+          <span class="arrow">↗</span>
+          <h3>Image Analyzer</h3>
+          <p>Upload images and ask Claude anything about them. Multi-image support.</p>
+        </div>
+        <div class="tool-card" data-accent="orange" onclick="showPage('docs')">
+          <span class="tool-card-icon">◎</span>
+          <span class="arrow">↗</span>
+          <h3>Doc Summarizer</h3>
+          <p>Upload PDFs or paste text. Get summaries, key points, or Q&A.</p>
+        </div>
+        <div class="tool-card" data-accent="pink" onclick="showPage('invoice')">
+          <span class="tool-card-icon">◇</span>
+          <span class="arrow">↗</span>
+          <h3>Invoice Reader</h3>
+          <p>Upload receipt images. Auto-extract amounts, VAT, and totals into a table.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHAT -->
+    <div class="page" id="page-chat">
+      <div class="panel" style="flex:1;display:flex;flex-direction:column;">
+        <div class="panel-header">
+          <h2>AI Chat</h2>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="clearChat()">Clear</button>
+          </div>
+        </div>
+        <div class="chat-toolbar">
+          <select class="model-select" id="chatModel">
+            <option value="claude-opus-4-5-20251101">Claude Opus 4.5</option>
+            <option value="claude-sonnet-4-5-20251022" selected>Claude Sonnet 4.5</option>
+            <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5</option>
+          </select>
+          <button class="system-toggle" onclick="toggleSystemPrompt()">⚙ System prompt</button>
+          <span class="token-count" id="chatTokens"></span>
+        </div>
+        <div class="system-prompt-area" id="systemPromptArea">
+          <textarea id="systemPrompt" placeholder="You are a helpful assistant..." style="min-height:70px;font-size:12px;"></textarea>
+        </div>
+        <div class="chat-messages" id="chatMessages">
+          <div style="text-align:center;color:var(--muted);font-size:13px;padding:2rem;">
+            Start a conversation below ↓
+          </div>
+        </div>
+        <div class="chat-input-bar">
+          <textarea id="chatInput" placeholder="Type a message… (Shift+Enter for new line)" rows="1" onkeydown="handleChatKey(event)" oninput="autoResize(this)"></textarea>
+          <button class="btn btn-primary" onclick="sendChat()" id="chatSendBtn">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISION -->
+    <div class="page" id="page-vision">
+      <div class="two-col" style="align-items:start;">
+        <div style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="upload-zone" id="visionDrop" ondragover="dragOver(event,'visionDrop')" ondragleave="dragLeave('visionDrop')" ondrop="dropImages(event)">
+            <input type="file" id="visionInput" accept="image/*" multiple onchange="addImages(event)" />
+            <span class="upload-icon">🖼</span>
+            <p class="upload-text"><strong>Click or drag images</strong><br>JPG, PNG, GIF, WebP — up to 5 images</p>
+          </div>
+          <div class="preview-grid" id="imagePreview"></div>
+          <div class="input-group">
+            <div class="input-label">Prompt</div>
+            <textarea id="visionPrompt" placeholder="What do you want to know about these images?" style="min-height:80px;"></textarea>
+          </div>
+          <div class="options-row">
+            <button class="option-pill" onclick="setVisionPrompt('Describe these images in detail')">Describe</button>
+            <button class="option-pill" onclick="setVisionPrompt('Extract all text visible in these images')">Extract text</button>
+            <button class="option-pill" onclick="setVisionPrompt('Identify all objects and elements in these images')">Identify objects</button>
+            <button class="option-pill" onclick="setVisionPrompt('Analyze the data or charts shown')">Analyze data</button>
+          </div>
+          <button class="btn btn-primary" onclick="analyzeImages()" id="visionBtn">Analyze images</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Analysis result</h2>
+              <button class="copy-btn" onclick="copyText('visionOutput')">Copy</button>
+            </div>
+            <div class="panel-body">
+              <div id="visionStatus" class="status-bar hidden"></div>
+              <div id="visionOutput" class="summary-output" style="min-height:300px;color:var(--muted);">Upload image(s) and click Analyze.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DOCS -->
+    <div class="page" id="page-docs">
+      <div class="two-col" style="align-items:start;">
+        <div style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="doc-drop" id="docDrop" ondragover="dragOver(event,'docDrop')" ondragleave="dragLeave('docDrop')" ondrop="dropDoc(event)">
+            <input type="file" id="docInput" accept=".pdf,.txt,.md,text/*,application/pdf" onchange="loadDoc(event)" />
+            <span style="font-size:32px;display:block;margin-bottom:10px;">📄</span>
+            <p class="upload-text"><strong>Click or drag a document</strong><br>PDF, TXT, or Markdown</p>
+          </div>
+          <div id="docInfo" style="display:none;"></div>
+          <div class="divider"></div>
+          <div class="input-label">Or paste text directly</div>
+          <textarea id="docText" placeholder="Paste document text here…" style="min-height:120px;"></textarea>
+          <div class="input-label" style="margin-top:0.5rem;">Instruction</div>
+          <div class="options-row">
+            <button class="option-pill active" onclick="setDocMode('summarize')">Summarize</button>
+            <button class="option-pill" onclick="setDocMode('bullets')">Key points</button>
+            <button class="option-pill" onclick="setDocMode('qa')">Q&A</button>
+            <button class="option-pill" onclick="setDocMode('translate')">Translate</button>
+            <button class="option-pill" onclick="setDocMode('custom')">Custom</button>
+          </div>
+          <div id="docCustomWrap" style="display:none;">
+            <textarea id="docCustom" placeholder="Write your custom instruction…" style="min-height:70px;"></textarea>
+          </div>
+          <button class="btn btn-primary" onclick="processDoc()" id="docBtn">Process document</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Output</h2>
+              <button class="copy-btn" onclick="copyText('docOutput')">Copy</button>
+            </div>
+            <div class="panel-body">
+              <div id="docStatus" class="status-bar hidden"></div>
+              <div id="docOutput" class="summary-output" style="min-height:300px;color:var(--muted);">Load a document and click Process.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INVOICE -->
+    <div class="page" id="page-invoice">
+      <div class="stat-row" id="invStats" style="display:none">
+        <div class="stat-box"><div class="stat-box-label">Transactions</div><div class="stat-box-val green" id="iCount">0</div></div>
+        <div class="stat-box"><div class="stat-box-label">Subtotal (SAR)</div><div class="stat-box-val" id="iSub">0.00</div></div>
+        <div class="stat-box"><div class="stat-box-label">Total VAT (SAR)</div><div class="stat-box-val blue" id="iVat">0.00</div></div>
+        <div class="stat-box"><div class="stat-box-label">Grand Total (SAR)</div><div class="stat-box-val pink" id="iTotal">0.00</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Upload Receipts</h2>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="exportInvCSV()" id="invExport" style="display:none;">↓ CSV</button>
+            <button class="btn btn-danger btn-sm" onclick="clearInvoices()" id="invClear" style="display:none;">Clear</button>
+          </div>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="inv-drop" id="invDrop" ondragover="dragOver(event,'invDrop')" ondragleave="dragLeave('invDrop')" ondrop="dropInvoice(event)">
+            <input type="file" id="invInput" accept="image/*,application/pdf" multiple onchange="handleInvoiceFiles(event)" />
+            <span style="font-size:28px;display:block;margin-bottom:8px;">🧾</span>
+            <p class="upload-text"><strong>Click or drag receipts</strong><br>Images (JPG, PNG) or PDF — multiple files supported</p>
+          </div>
+          <div id="invStatus" class="status-bar hidden"></div>
+          <div id="invTableWrap" style="display:none;">
+            <div class="inv-table-wrap">
+              <table class="inv-table">
+                <thead><tr>
+                  <th>#</th><th>Date</th><th>Description</th>
+                  <th class="num">Subtotal (SAR)</th><th class="num">VAT (SAR)</th>
+                  <th class="num">Total (SAR)</th><th>VAT rate</th><th>File</th>
+                </tr></thead>
+                <tbody id="invBody"></tbody>
+                <tfoot id="invFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let apiKey = localStorage.getItem('ai_toolkit_key') || '';
+let chatHistory = [];
+let visionImages = [];
+let docMode = 'summarize';
+let docFileData = null;
+let invRows = JSON.parse(localStorage.getItem('inv_rows') || '[]');
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+window.onload = () => {
+  if (apiKey) {
+    document.getElementById('apiKeyInput').value = apiKey;
+    document.getElementById('apiStatus').textContent = '✓ Key loaded';
+    document.getElementById('apiStatus').className = 'api-status ok';
+  }
+  renderInvoiceTable();
+};
+
+// ─── API KEY ──────────────────────────────────────────────────────────────────
+function saveApiKey() {
+  apiKey = document.getElementById('apiKeyInput').value.trim();
+  localStorage.setItem('ai_toolkit_key', apiKey);
+  const s = document.getElementById('apiStatus');
+  if (apiKey.startsWith('sk-ant-')) { s.textContent = '✓ Key saved'; s.className = 'api-status ok'; }
+  else if (apiKey.length > 0) { s.textContent = '⚠ Key looks invalid'; s.className = 'api-status err'; }
+  else { s.textContent = 'Enter your API key above'; s.className = 'api-status'; }
+}
+function toggleApiVisibility() {
+  const inp = document.getElementById('apiKeyInput');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+// ─── NAV ──────────────────────────────────────────────────────────────────────
+const pageTitles = {
+  home: ['Home','All AI tools in one place'],
+  chat: ['AI Chat','Converse with Claude'],
+  vision: ['Image Analyzer','Analyze images with Claude Vision'],
+  docs: ['Doc Summarizer','Summarize and analyze documents'],
+  invoice: ['Invoice Reader','Extract invoice & receipt data'],
+};
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.getElementById('nav-' + id).classList.add('active');
+  const [title, sub] = pageTitles[id];
+  document.getElementById('pageTitle').textContent = title;
+  document.getElementById('pageSub').textContent = sub;
+  if (window.innerWidth < 768) document.getElementById('sidebar').classList.remove('open');
+}
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+// ─── API CALL ─────────────────────────────────────────────────────────────────
+async function callAPI(messages, systemPrompt, model, stream, onChunk) {
+  if (!apiKey) throw new Error('No API key set. Enter your key in the sidebar.');
+  const body = {
+    model: model || 'claude-sonnet-4-5-20251022',
+    max_tokens: 4096,
+    messages,
+    ...(systemPrompt ? { system: systemPrompt } : {}),
+    stream: !!stream
+  };
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify(body)
+  });
+  if (!stream) {
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error.message);
+    return data.content.map(c => c.text || '').join('');
+  }
+  // streaming
+  const reader = resp.body.getReader();
+  const dec = new TextDecoder();
+  let full = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const chunk = dec.decode(value);
+    for (const line of chunk.split('\n')) {
+      if (!line.startsWith('data: ')) continue;
+      const raw = line.slice(6).trim();
+      if (raw === '[DONE]') continue;
+      try {
+        const d = JSON.parse(raw);
+        if (d.type === 'content_block_delta' && d.delta?.text) {
+          full += d.delta.text;
+          if (onChunk) onChunk(full);
+        }
+      } catch {}
+    }
+  }
+  return full;
+}
+
+function fileToBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+// ─── CHAT ─────────────────────────────────────────────────────────────────────
+function toggleSystemPrompt() {
+  document.getElementById('systemPromptArea').classList.toggle('show');
+}
+function handleChatKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+}
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+}
+function clearChat() {
+  chatHistory = [];
+  document.getElementById('chatMessages').innerHTML = '<div style="text-align:center;color:var(--muted);font-size:13px;padding:2rem;">Start a conversation below ↓</div>';
+}
+function addMsg(role, text, loading) {
+  const cont = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = `
+    <div class="msg-avatar">${role === 'user' ? 'U' : '✦'}</div>
+    <div class="msg-bubble${loading ? ' loading' : ''}">${escHtml(text)}</div>`;
+  cont.appendChild(div);
+  cont.scrollTop = cont.scrollHeight;
+  return div.querySelector('.msg-bubble');
+}
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = ''; autoResize(input);
+  addMsg('user', text);
+  chatHistory.push({ role: 'user', content: text });
+  const bubble = addMsg('ai', '…', true);
+  const model = document.getElementById('chatModel').value;
+  const sys = document.getElementById('systemPrompt').value.trim();
+  document.getElementById('chatSendBtn').disabled = true;
+  try {
+    const full = await callAPI(chatHistory, sys, model, true, text => {
+      bubble.textContent = text;
+      bubble.classList.remove('loading');
+      document.getElementById('chatMessages').scrollTop = 99999;
+    });
+    chatHistory.push({ role: 'assistant', content: full });
+    document.getElementById('chatTokens').textContent = chatHistory.length + ' turns';
+  } catch(e) {
+    bubble.textContent = '⚠ ' + e.message;
+    bubble.style.color = 'var(--danger)';
+    bubble.classList.remove('loading');
+    chatHistory.pop();
+  }
+  document.getElementById('chatSendBtn').disabled = false;
+}
+
+// ─── VISION ──────────────────────────────────────────────────────────────────
+function setVisionPrompt(t) { document.getElementById('visionPrompt').value = t; }
+function dragOver(e, id) { e.preventDefault(); document.getElementById(id).classList.add('drag'); }
+function dragLeave(id) { document.getElementById(id).classList.remove('drag'); }
+function dropImages(e) {
+  e.preventDefault();
+  dragLeave('visionDrop');
+  if (e.dataTransfer.files.length) addImages({ target: { files: e.dataTransfer.files } });
+}
+function addImages(e) {
+  const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/')).slice(0, 5 - visionImages.length);
+  files.forEach(f => visionImages.push(f));
+  renderImagePreviews();
+}
+function renderImagePreviews() {
+  const grid = document.getElementById('imagePreview');
+  grid.innerHTML = visionImages.map((f, i) => `
+    <div class="preview-item">
+      <img src="${URL.createObjectURL(f)}" />
+      <button class="preview-remove" onclick="removeImage(${i})">✕</button>
+    </div>`).join('');
+}
+function removeImage(i) { visionImages.splice(i, 1); renderImagePreviews(); }
+function setStatus(id, msg, type) {
+  const el = document.getElementById(id);
+  if (!msg) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden', 'ok', 'err');
+  if (type) el.classList.add(type);
+  el.innerHTML = type === 'ok' || type === 'err' ? msg : `<span class="spinner"></span> ${msg}`;
+}
+async function analyzeImages() {
+  if (!visionImages.length) return alert('Upload at least one image.');
+  const prompt = document.getElementById('visionPrompt').value.trim() || 'Describe these images in detail.';
+  setStatus('visionStatus', 'Analyzing images…');
+  document.getElementById('visionBtn').disabled = true;
+  document.getElementById('visionOutput').textContent = '';
+  try {
+    const content = [];
+    for (const f of visionImages) {
+      const b64 = await fileToBase64(f);
+      content.push({ type: 'image', source: { type: 'base64', media_type: f.type, data: b64 } });
+    }
+    content.push({ type: 'text', text: prompt });
+    const result = await callAPI([{ role: 'user', content }], '', 'claude-sonnet-4-5-20251022', true, t => {
+      document.getElementById('visionOutput').textContent = t;
+    });
+    document.getElementById('visionOutput').textContent = result;
+    setStatus('visionStatus', '✓ Analysis complete', 'ok');
+    setTimeout(() => setStatus('visionStatus', ''), 3000);
+  } catch(e) {
+    setStatus('visionStatus', '⚠ ' + e.message, 'err');
+  }
+  document.getElementById('visionBtn').disabled = false;
+}
+function copyText(id) {
+  const t = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(t).then(() => {});
+}
+
+// ─── DOCS ─────────────────────────────────────────────────────────────────────
+function setDocMode(m) {
+  docMode = m;
+  document.querySelectorAll('#page-docs .option-pill').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('docCustomWrap').style.display = m === 'custom' ? 'block' : 'none';
+}
+function dropDoc(e) {
+  e.preventDefault(); dragLeave('docDrop');
+  if (e.dataTransfer.files.length) loadDoc({ target: { files: e.dataTransfer.files } });
+}
+async function loadDoc(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const info = document.getElementById('docInfo');
+  info.style.display = 'block';
+  info.innerHTML = `<div class="doc-info"><span class="doc-info-icon">📄</span><div><div class="doc-info-name">${file.name}</div><div class="doc-info-size">${(file.size/1024).toFixed(1)} KB</div></div></div>`;
+  if (file.type === 'application/pdf') {
+    const b64 = await fileToBase64(file);
+    docFileData = { type: 'pdf', b64, mediaType: file.type };
+    document.getElementById('docText').placeholder = 'PDF loaded — or add extra context here…';
+  } else {
+    const text = await file.text();
+    document.getElementById('docText').value = text;
+    docFileData = null;
+  }
+}
+const docInstructions = {
+  summarize: 'Provide a clear, concise summary of this document. Cover the main points and key takeaways.',
+  bullets: 'Extract and list the key points from this document as clear bullet points.',
+  qa: 'Generate 5-8 insightful questions and answers based on this document.',
+  translate: 'Translate this document to English (or if already English, translate to Indonesian). Keep formatting.',
+};
+async function processDoc() {
+  const text = document.getElementById('docText').value.trim();
+  if (!text && !docFileData) return alert('Load a document or paste text first.');
+  const instruction = docMode === 'custom'
+    ? document.getElementById('docCustom').value.trim() || 'Analyze this document.'
+    : docInstructions[docMode];
+  setStatus('docStatus', 'Processing document…');
+  document.getElementById('docBtn').disabled = true;
+  document.getElementById('docOutput').textContent = '';
+  try {
+    let content;
+    if (docFileData) {
+      content = [
+        { type: 'document', source: { type: 'base64', media_type: docFileData.mediaType, data: docFileData.b64 } },
+        { type: 'text', text: instruction + (text ? '\n\nAdditional context: ' + text : '') }
+      ];
+    } else {
+      content = [{ type: 'text', text: instruction + '\n\n---\n\n' + text }];
+    }
+    const result = await callAPI([{ role: 'user', content }], 'You are an expert document analyst. Be thorough, accurate, and well-structured in your responses.', 'claude-sonnet-4-5-20251022', true, t => {
+      document.getElementById('docOutput').textContent = t;
+    });
+    document.getElementById('docOutput').textContent = result;
+    setStatus('docStatus', '✓ Done', 'ok');
+    setTimeout(() => setStatus('docStatus', ''), 3000);
+  } catch(e) {
+    setStatus('docStatus', '⚠ ' + e.message, 'err');
+  }
+  document.getElementById('docBtn').disabled = false;
+}
+
+// ─── INVOICE ──────────────────────────────────────────────────────────────────
+function dropInvoice(e) {
+  e.preventDefault(); dragLeave('invDrop');
+  if (e.dataTransfer.files.length) handleInvoiceFiles({ target: { files: e.dataTransfer.files } });
+}
+async function handleInvoiceFiles(e) {
+  const files = Array.from(e.target.files);
+  document.getElementById('invInput').value = '';
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    setStatus('invStatus', `Processing ${i+1}/${files.length}: ${f.name}…`);
+    try { await extractInvoice(f); } catch(err) { console.warn(err); }
+  }
+  setStatus('invStatus', `✓ ${files.length} file(s) processed`, 'ok');
+  setTimeout(() => setStatus('invStatus', ''), 3000);
+  renderInvoiceTable();
+}
+async function extractInvoice(file) {
+  const b64 = await fileToBase64(file);
+  const prompt = `You are a receipt/invoice data extractor. Extract ALL transactions.
+Return ONLY a JSON array (no markdown). Each item:
+- date: string (YYYY-MM-DD or as shown)
+- description: string (merchant + item/category)
+- subtotal: number (before VAT, or total if VAT not separated)
+- vat: number (VAT amount, 0 if absent)
+- total: number (final amount paid)
+- vatRate: string (e.g. "15%" or "")
+Only include SAR amounts. If single receipt = one row.`;
+  const content = [
+    { type: file.type.startsWith('image/') ? 'image' : 'document', source: { type: 'base64', media_type: file.type, data: b64 } },
+    { type: 'text', text: prompt }
+  ];
+  const result = await callAPI([{ role: 'user', content }], '', 'claude-sonnet-4-5-20251022', false);
+  let parsed;
+  try {
+    const clean = result.replace(/```json|```/g,'').trim();
+    parsed = JSON.parse(clean);
+    if (!Array.isArray(parsed)) parsed = [parsed];
+  } catch { return; }
+  const src = file.name.replace(/\.[^.]+$/,'').substring(0,14);
+  parsed.forEach(r => invRows.push({
+    date: r.date || '',
+    description: r.description || '',
+    subtotal: parseFloat(r.subtotal) || 0,
+    vat: parseFloat(r.vat) || 0,
+    total: parseFloat(r.total) || (parseFloat(r.subtotal)||0) + (parseFloat(r.vat)||0),
+    vatRate: r.vatRate || '',
+    source: src
+  }));
+  localStorage.setItem('inv_rows', JSON.stringify(invRows));
+}
+function renderInvoiceTable() {
+  const body = document.getElementById('invBody');
+  const foot = document.getElementById('invFoot');
+  if (!invRows.length) {
+    document.getElementById('invTableWrap').style.display = 'none';
+    document.getElementById('invStats').style.display = 'none';
+    document.getElementById('invExport').style.display = 'none';
+    document.getElementById('invClear').style.display = 'none';
+    return;
+  }
+  document.getElementById('invTableWrap').style.display = 'block';
+  document.getElementById('invStats').style.display = 'grid';
+  document.getElementById('invExport').style.display = '';
+  document.getElementById('invClear').style.display = '';
+  let tSub=0, tVat=0, tTotal=0;
+  body.innerHTML = invRows.map((r,i) => {
+    tSub+=r.subtotal; tVat+=r.vat; tTotal+=r.total;
+    return `<tr>
+      <td>${i+1}</td>
+      <td>${r.date||'—'}</td>
+      <td>${r.description||'—'}</td>
+      <td class="num">${r.subtotal.toFixed(2)}</td>
+      <td class="num">${r.vat>0?r.vat.toFixed(2):'—'}</td>
+      <td class="num">${r.total.toFixed(2)}</td>
+      <td>${r.vatRate?`<span class="vat-pill">${r.vatRate}</span>`:'—'}</td>
+      <td style="font-size:10px;color:var(--muted)">${r.source}</td>
+    </tr>`;
+  }).join('');
+  foot.innerHTML = `<tr><td colspan="3" style="font-size:12px;color:var(--muted)">TOTAL</td>
+    <td class="num">${tSub.toFixed(2)}</td>
+    <td class="num">${tVat.toFixed(2)}</td>
+    <td class="num">${tTotal.toFixed(2)}</td>
+    <td></td><td></td></tr>`;
+  document.getElementById('iCount').textContent = invRows.length;
+  document.getElementById('iSub').textContent = tSub.toFixed(2);
+  document.getElementById('iVat').textContent = tVat.toFixed(2);
+  document.getElementById('iTotal').textContent = tTotal.toFixed(2);
+}
+function clearInvoices() {
+  if (!confirm('Clear all invoice data?')) return;
+  invRows = [];
+  localStorage.removeItem('inv_rows');
+  renderInvoiceTable();
+}
+function exportInvCSV() {
+  const rows = [['#','Date','Description','Subtotal (SAR)','VAT (SAR)','Total (SAR)','VAT Rate','Source']];
+  invRows.forEach((r,i) => rows.push([i+1,r.date,`"${(r.description||'').replace(/"/g,'""')}"`,r.subtotal.toFixed(2),r.vat.toFixed(2),r.total.toFixed(2),r.vatRate,r.source]));
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const a = Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([csv],{type:'text/csv'})),download:'invoices.csv'});
+  a.click();
+}
+</script>
+</body>
+</html>
