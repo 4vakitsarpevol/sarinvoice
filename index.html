@@ -727,7 +727,7 @@ function toggleSidebar() {
 }
 
 // ─── API CALL ─────────────────────────────────────────────────────────────────
-async function callAPI(messages, systemPrompt, model, stream, onChunk) {
+async function callAPI(messages, systemPrompt, model, stream, onChunk, usePdfBeta) {
   if (!apiKey) throw new Error('No API key set. Enter your key in the sidebar.');
   const body = {
     model: model || 'claude-sonnet-4-5-20251022',
@@ -736,9 +736,15 @@ async function callAPI(messages, systemPrompt, model, stream, onChunk) {
     ...(systemPrompt ? { system: systemPrompt } : {}),
     stream: !!stream
   };
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-api-key': apiKey,
+    'anthropic-version': '2023-06-01'
+  };
+  if (usePdfBeta) headers['anthropic-beta'] = 'pdfs-2024-09-25';
   const resp = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+    headers,
     body: JSON.stringify(body)
   });
   if (!stream) {
@@ -965,47 +971,100 @@ function dropInvoice(e) {
 async function handleInvoiceFiles(e) {
   const files = Array.from(e.target.files);
   document.getElementById('invInput').value = '';
+  let errors = 0;
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
     setStatus('invStatus', `Processing ${i+1}/${files.length}: ${f.name}…`);
-    try { await extractInvoice(f); } catch(err) { console.warn(err); }
+    try {
+      await extractInvoice(f);
+    } catch(err) {
+      errors++;
+      setStatus('invStatus', `⚠ Error on ${f.name}: ${err.message}`, 'err');
+      await new Promise(r => setTimeout(r, 2000));
+    }
   }
-  setStatus('invStatus', `✓ ${files.length} file(s) processed`, 'ok');
-  setTimeout(() => setStatus('invStatus', ''), 3000);
+  if (errors === 0) {
+    setStatus('invStatus', `✓ ${files.length} file(s) processed successfully`, 'ok');
+    setTimeout(() => setStatus('invStatus', ''), 4000);
+  }
   renderInvoiceTable();
 }
 async function extractInvoice(file) {
+  const isPDF = file.type === 'application/pdf';
+  const isImage = file.type.startsWith('image/');
+  if (!isPDF && !isImage) throw new Error('Unsupported file type. Use JPG, PNG, or PDF.');
+
   const b64 = await fileToBase64(file);
-  const prompt = `You are a receipt/invoice data extractor. Extract ALL transactions.
-Return ONLY a JSON array (no markdown). Each item:
-- date: string (YYYY-MM-DD or as shown)
-- description: string (merchant + item/category)
-- subtotal: number (before VAT, or total if VAT not separated)
-- vat: number (VAT amount, 0 if absent)
-- total: number (final amount paid)
-- vatRate: string (e.g. "15%" or "")
-Only include SAR amounts. If single receipt = one row.`;
-  const content = [
-    { type: file.type.startsWith('image/') ? 'image' : 'document', source: { type: 'base64', media_type: file.type, data: b64 } },
-    { type: 'text', text: prompt }
-  ];
-  const result = await callAPI([{ role: 'user', content }], '', 'claude-sonnet-4-5-20251022', false);
+  const prompt = `You are a receipt/invoice data extractor. Extract ALL transactions from this document.
+
+IMPORTANT: Return ONLY a valid JSON array. No markdown, no explanation, no code blocks.
+
+Each object in the array must have exactly these fields:
+- "date": string (YYYY-MM-DD format if possible, otherwise as shown on receipt)
+- "description": string (merchant name and item or category, e.g. "Al Baik - chicken meal")
+- "subtotal": number (amount before VAT; if VAT not shown separately, put the full amount here)
+- "vat": number (VAT amount only; use 0 if not shown)
+- "total": number (final total amount paid including VAT)
+- "vatRate": string (e.g. "15%" if shown, otherwise empty string "")
+
+Rules:
+- Only extract SAR (Saudi Riyal) amounts
+- If the PDF has multiple pages with many receipts, create one row per receipt
+- If a single receipt has one total, create one row for it
+- Numbers must be plain numbers, not strings (e.g. 39.50 not "39.50")
+
+Example output:
+[{"date":"2026-01-15","description":"Al Baik - chicken meal","subtotal":34.35,"vat":5.15,"total":39.50,"vatRate":"15%"}]`;
+
+  // Build content block based on file type
+  const fileBlock = isPDF
+    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64 } }
+    : { type: 'image', source: { type: 'base64', media_type: file.type, data: b64 } };
+
+  const content = [fileBlock, { type: 'text', text: prompt }];
+  const result = await callAPI(
+    [{ role: 'user', content }],
+    '',
+    'claude-sonnet-4-5-20251022',
+    false,
+    null,
+    isPDF // pass true to add PDF beta header
+  );
+
+  // Try to extract JSON even if wrapped in markdown
+  let jsonStr = result.trim();
+  // Strip markdown code blocks if present
+  jsonStr = jsonStr.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+  // Find first [ and last ] in case there's extra text
+  const start = jsonStr.indexOf('[');
+  const end = jsonStr.lastIndexOf(']');
+  if (start !== -1 && end !== -1) jsonStr = jsonStr.slice(start, end + 1);
+
   let parsed;
   try {
-    const clean = result.replace(/```json|```/g,'').trim();
-    parsed = JSON.parse(clean);
+    parsed = JSON.parse(jsonStr);
     if (!Array.isArray(parsed)) parsed = [parsed];
-  } catch { return; }
-  const src = file.name.replace(/\.[^.]+$/,'').substring(0,14);
-  parsed.forEach(r => invRows.push({
-    date: r.date || '',
-    description: r.description || '',
-    subtotal: parseFloat(r.subtotal) || 0,
-    vat: parseFloat(r.vat) || 0,
-    total: parseFloat(r.total) || (parseFloat(r.subtotal)||0) + (parseFloat(r.vat)||0),
-    vatRate: r.vatRate || '',
-    source: src
-  }));
+  } catch(e) {
+    throw new Error('Could not parse response as JSON. Raw: ' + result.substring(0, 200));
+  }
+
+  if (!parsed.length) throw new Error('No transactions found in this file.');
+
+  const src = file.name.replace(/\.[^.]+$/,'').substring(0, 14);
+  parsed.forEach(r => {
+    const sub = parseFloat(r.subtotal) || 0;
+    const vat = parseFloat(r.vat) || 0;
+    const tot = parseFloat(r.total) || (sub + vat);
+    invRows.push({
+      date: String(r.date || ''),
+      description: String(r.description || ''),
+      subtotal: sub,
+      vat: vat,
+      total: tot,
+      vatRate: String(r.vatRate || ''),
+      source: src
+    });
+  });
   localStorage.setItem('inv_rows', JSON.stringify(invRows));
 }
 function renderInvoiceTable() {
