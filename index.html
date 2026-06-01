@@ -316,7 +316,7 @@ select option { background: var(--surface2); }
 .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px,1fr)); gap: 10px; }
 .preview-item { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); aspect-ratio: 1; }
 .preview-item img { width: 100%; height: 100%; object-fit: cover; }
-.preview-remove { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.7); border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-size: 12px; color: white; display: flex; align-items: center; justify-content: center; }
+.preview-remove { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.7); border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-size: 12px; color: white; }
 
 /* DOCUMENT SUMMARIZER */
 .doc-drop {
@@ -672,7 +672,7 @@ select option { background: var(--surface2); }
 </div><!-- /app -->
 
 <script>
-// ─── STATE ───────────────────────────────────────────────────────────────────
+// ─── STATE ──────────────────────────────────────────────────────────
 let apiKey = localStorage.getItem('ai_toolkit_key') || '';
 let chatHistory = [];
 let visionImages = [];
@@ -680,7 +680,7 @@ let docMode = 'summarize';
 let docFileData = null;
 let invRows = JSON.parse(localStorage.getItem('inv_rows') || '[]');
 
-// ─── INIT ─────────────────────────────────────────────────────────────────────
+// ─── INIT ───────────────────────────────────────────────────────────
 window.onload = () => {
   if (apiKey) {
     document.getElementById('apiKeyInput').value = apiKey;
@@ -690,7 +690,7 @@ window.onload = () => {
   renderInvoiceTable();
 };
 
-// ─── API KEY ──────────────────────────────────────────────────────────────────
+// ─── API KEY ──────────────────────────────────────────────────────────
 function saveApiKey() {
   apiKey = document.getElementById('apiKeyInput').value.trim();
   localStorage.setItem('ai_toolkit_key', apiKey);
@@ -704,7 +704,7 @@ function toggleApiVisibility() {
   inp.type = inp.type === 'password' ? 'text' : 'password';
 }
 
-// ─── NAV ──────────────────────────────────────────────────────────────────────
+// ─── NAV ───────────────────────────────────────────────────────────
 const pageTitles = {
   home: ['Home','All AI tools in one place'],
   chat: ['AI Chat','Converse with Claude'],
@@ -726,7 +726,7 @@ function toggleSidebar() {
   document.getElementById('sidebar').classList.toggle('open');
 }
 
-// ─── API CALL ─────────────────────────────────────────────────────────────────
+// ─── API CALL ─────────────────────────────────────────────────────────
 async function callAPI(messages, systemPrompt, model, stream, onChunk, usePdfBeta) {
   if (!apiKey) throw new Error('No API key set. Enter your key in the sidebar.');
   const body = {
@@ -750,9 +750,11 @@ async function callAPI(messages, systemPrompt, model, stream, onChunk, usePdfBet
   if (!stream) {
     const data = await resp.json();
     if (data.error) throw new Error(data.error.message);
+    if (!resp.ok) throw new Error(`API error: ${resp.status}`);
     return data.content.map(c => c.text || '').join('');
   }
   // streaming
+  if (!resp.ok) throw new Error(`API error: ${resp.status}`);
   const reader = resp.body.getReader();
   const dec = new TextDecoder();
   let full = '';
@@ -785,7 +787,7 @@ function fileToBase64(file) {
   });
 }
 
-// ─── CHAT ─────────────────────────────────────────────────────────────────────
+// ─── CHAT ───────────────────────────────────────────────────────────
 function toggleSystemPrompt() {
   document.getElementById('systemPromptArea').classList.toggle('show');
 }
@@ -840,7 +842,7 @@ async function sendChat() {
   document.getElementById('chatSendBtn').disabled = false;
 }
 
-// ─── VISION ──────────────────────────────────────────────────────────────────
+// ─── VISION ──────────────────────────────────────────────────────────
 function setVisionPrompt(t) { document.getElementById('visionPrompt').value = t; }
 function dragOver(e, id) { e.preventDefault(); document.getElementById(id).classList.add('drag'); }
 function dragLeave(id) { document.getElementById(id).classList.remove('drag'); }
@@ -899,7 +901,7 @@ function copyText(id) {
   navigator.clipboard.writeText(t).then(() => {});
 }
 
-// ─── DOCS ─────────────────────────────────────────────────────────────────────
+// ─── DOCS ───────────────────────────────────────────────────────────
 function setDocMode(m) {
   docMode = m;
   document.querySelectorAll('#page-docs .option-pill').forEach(p => p.classList.remove('active'));
@@ -963,7 +965,7 @@ async function processDoc() {
   document.getElementById('docBtn').disabled = false;
 }
 
-// ─── INVOICE ──────────────────────────────────────────────────────────────────
+// ─── INVOICE ──────────────────────────────────────────────────────────
 function dropInvoice(e) {
   e.preventDefault(); dragLeave('invDrop');
   if (e.dataTransfer.files.length) handleInvoiceFiles({ target: { files: e.dataTransfer.files } });
@@ -971,22 +973,32 @@ function dropInvoice(e) {
 async function handleInvoiceFiles(e) {
   const files = Array.from(e.target.files);
   document.getElementById('invInput').value = '';
-  let errors = 0;
+  let successCount = 0;
+  let errors = [];
+  
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
     setStatus('invStatus', `Processing ${i+1}/${files.length}: ${f.name}…`);
     try {
       await extractInvoice(f);
+      successCount++;
     } catch(err) {
-      errors++;
+      errors.push(`${f.name}: ${err.message}`);
       setStatus('invStatus', `⚠ Error on ${f.name}: ${err.message}`, 'err');
-      await new Promise(r => setTimeout(r, 2000));
+      await new Promise(r => setTimeout(r, 1500));
     }
   }
-  if (errors === 0) {
-    setStatus('invStatus', `✓ ${files.length} file(s) processed successfully`, 'ok');
+  
+  if (successCount > 0) {
+    const msg = successCount === files.length 
+      ? `✓ ${files.length} file(s) processed successfully`
+      : `✓ ${successCount}/${files.length} file(s) processed`;
+    setStatus('invStatus', msg, 'ok');
     setTimeout(() => setStatus('invStatus', ''), 4000);
+  } else if (errors.length > 0) {
+    setStatus('invStatus', `⚠ Failed to process files. Check your API key and try again.`, 'err');
   }
+  
   renderInvoiceTable();
 }
 async function extractInvoice(file) {
@@ -999,77 +1011,59 @@ async function extractInvoice(file) {
 
 IMPORTANT: Return ONLY a valid JSON array. No markdown, no explanation, no code blocks.
 
-Each object in the array must have exactly these fields:
-- "date": string (YYYY-MM-DD format if possible, otherwise as shown on receipt)
-- "description": string (merchant name and item or category, e.g. "Al Baik - chicken meal")
-- "subtotal": number (amount before VAT; if VAT not shown separately, put the full amount here)
-- "vat": number (VAT amount only; use 0 if not shown)
-- "total": number (final total amount paid including VAT)
-- "vatRate": string (e.g. "15%" if shown, otherwise empty string "")
+For each transaction, extract:
+- date (YYYY-MM-DD format, or "" if unclear)
+- description (item name or merchant)
+- subtotal (number, 0 if not shown)
+- vat (number, 0 if not shown)
+- total (number)
+- vatRate (string like "15%" or "")
 
-Rules:
-- Only extract SAR (Saudi Riyal) amounts
-- If the PDF has multiple pages with many receipts, create one row per receipt
-- If a single receipt has one total, create one row for it
-- Numbers must be plain numbers, not strings (e.g. 39.50 not "39.50")
+Return exactly this format:
+[{"date":"","description":"","subtotal":0,"vat":0,"total":0,"vatRate":""}]`;
 
-Example output:
-[{"date":"2026-01-15","description":"Al Baik - chicken meal","subtotal":34.35,"vat":5.15,"total":39.50,"vatRate":"15%"}]`;
+  const content = isPDF 
+    ? [
+        { type: 'document', source: { type: 'base64', media_type: file.type, data: b64 } },
+        { type: 'text', text: prompt }
+      ]
+    : [
+        { type: 'image', source: { type: 'base64', media_type: file.type, data: b64 } },
+        { type: 'text', text: prompt }
+      ];
 
-  // Build content block based on file type
-  const fileBlock = isPDF
-    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64 } }
-    : { type: 'image', source: { type: 'base64', media_type: file.type, data: b64 } };
-
-  const content = [fileBlock, { type: 'text', text: prompt }];
-  const result = await callAPI(
-    [{ role: 'user', content }],
-    '',
-    'claude-sonnet-4-5-20251022',
-    false,
-    null,
-    isPDF // pass true to add PDF beta header
-  );
-
-  // Try to extract JSON even if wrapped in markdown
-  let jsonStr = result.trim();
-  // Strip markdown code blocks if present
-  jsonStr = jsonStr.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
-  // Find first [ and last ] in case there's extra text
-  const start = jsonStr.indexOf('[');
-  const end = jsonStr.lastIndexOf(']');
-  if (start !== -1 && end !== -1) jsonStr = jsonStr.slice(start, end + 1);
-
-  let parsed;
   try {
-    parsed = JSON.parse(jsonStr);
-    if (!Array.isArray(parsed)) parsed = [parsed];
-  } catch(e) {
-    throw new Error('Could not parse response as JSON. Raw: ' + result.substring(0, 200));
-  }
-
-  if (!parsed.length) throw new Error('No transactions found in this file.');
-
-  const src = file.name.replace(/\.[^.]+$/,'').substring(0, 14);
-  parsed.forEach(r => {
-    const sub = parseFloat(r.subtotal) || 0;
-    const vat = parseFloat(r.vat) || 0;
-    const tot = parseFloat(r.total) || (sub + vat);
-    invRows.push({
-      date: String(r.date || ''),
-      description: String(r.description || ''),
-      subtotal: sub,
-      vat: vat,
-      total: tot,
-      vatRate: String(r.vatRate || ''),
-      source: src
+    const result = await callAPI([{ role: 'user', content }], '', 'claude-sonnet-4-5-20251022', false, null, isPDF);
+    
+    // Parse JSON from response - handle various response formats
+    let jsonStr = result;
+    const jsonMatch = result.match(/\[[\s\S]*\]/);
+    if (jsonMatch) {
+      jsonStr = jsonMatch[0];
+    }
+    
+    const rows = JSON.parse(jsonStr);
+    if (!Array.isArray(rows)) throw new Error('Invalid response format');
+    
+    rows.forEach(row => {
+      invRows.push({
+        date: row.date || '',
+        description: row.description || 'Unknown',
+        subtotal: parseFloat(row.subtotal || 0),
+        vat: parseFloat(row.vat || 0),
+        total: parseFloat(row.total || 0),
+        vatRate: row.vatRate || '',
+        file: file.name
+      });
     });
-  });
-  localStorage.setItem('inv_rows', JSON.stringify(invRows));
+    
+    localStorage.setItem('inv_rows', JSON.stringify(invRows));
+  } catch(parseErr) {
+    throw new Error(`Failed to parse receipt data. Ensure the file is a clear receipt/invoice image or PDF.`);
+  }
 }
+
 function renderInvoiceTable() {
-  const body = document.getElementById('invBody');
-  const foot = document.getElementById('invFoot');
   if (!invRows.length) {
     document.getElementById('invTableWrap').style.display = 'none';
     document.getElementById('invStats').style.display = 'none';
@@ -1077,47 +1071,70 @@ function renderInvoiceTable() {
     document.getElementById('invClear').style.display = 'none';
     return;
   }
+
   document.getElementById('invTableWrap').style.display = 'block';
   document.getElementById('invStats').style.display = 'grid';
-  document.getElementById('invExport').style.display = '';
-  document.getElementById('invClear').style.display = '';
-  let tSub=0, tVat=0, tTotal=0;
-  body.innerHTML = invRows.map((r,i) => {
-    tSub+=r.subtotal; tVat+=r.vat; tTotal+=r.total;
-    return `<tr>
+  document.getElementById('invExport').style.display = 'inline-flex';
+  document.getElementById('invClear').style.display = 'inline-flex';
+
+  const tbody = document.getElementById('invBody');
+  tbody.innerHTML = invRows.map((row, i) => `
+    <tr>
       <td>${i+1}</td>
-      <td>${r.date||'—'}</td>
-      <td>${r.description||'—'}</td>
-      <td class="num">${r.subtotal.toFixed(2)}</td>
-      <td class="num">${r.vat>0?r.vat.toFixed(2):'—'}</td>
-      <td class="num">${r.total.toFixed(2)}</td>
-      <td>${r.vatRate?`<span class="vat-pill">${r.vatRate}</span>`:'—'}</td>
-      <td style="font-size:10px;color:var(--muted)">${r.source}</td>
+      <td>${row.date}</td>
+      <td>${row.description}</td>
+      <td class="num">${row.subtotal.toFixed(2)}</td>
+      <td class="num">${row.vat.toFixed(2)}</td>
+      <td class="num">${row.total.toFixed(2)}</td>
+      <td><span class="vat-pill">${row.vatRate}</span></td>
+      <td style="font-size:11px;color:var(--muted);">${row.file}</td>
+    </tr>`).join('');
+
+  const totals = invRows.reduce((acc, r) => ({
+    count: acc.count + 1,
+    subtotal: acc.subtotal + r.subtotal,
+    vat: acc.vat + r.vat,
+    total: acc.total + r.total
+  }), { count: 0, subtotal: 0, vat: 0, total: 0 });
+
+  document.getElementById('invFoot').innerHTML = `
+    <tr>
+      <td colspan="3"><strong>TOTAL</strong></td>
+      <td class="num"><strong>${totals.subtotal.toFixed(2)}</strong></td>
+      <td class="num"><strong>${totals.vat.toFixed(2)}</strong></td>
+      <td class="num"><strong>${totals.total.toFixed(2)}</strong></td>
+      <td colspan="2"></td>
     </tr>`;
-  }).join('');
-  foot.innerHTML = `<tr><td colspan="3" style="font-size:12px;color:var(--muted)">TOTAL</td>
-    <td class="num">${tSub.toFixed(2)}</td>
-    <td class="num">${tVat.toFixed(2)}</td>
-    <td class="num">${tTotal.toFixed(2)}</td>
-    <td></td><td></td></tr>`;
-  document.getElementById('iCount').textContent = invRows.length;
-  document.getElementById('iSub').textContent = tSub.toFixed(2);
-  document.getElementById('iVat').textContent = tVat.toFixed(2);
-  document.getElementById('iTotal').textContent = tTotal.toFixed(2);
+
+  document.getElementById('iCount').textContent = totals.count;
+  document.getElementById('iSub').textContent = totals.subtotal.toFixed(2);
+  document.getElementById('iVat').textContent = totals.vat.toFixed(2);
+  document.getElementById('iTotal').textContent = totals.total.toFixed(2);
 }
+
 function clearInvoices() {
-  if (!confirm('Clear all invoice data?')) return;
-  invRows = [];
-  localStorage.removeItem('inv_rows');
-  renderInvoiceTable();
+  if (confirm('Clear all invoices?')) {
+    invRows = [];
+    localStorage.removeItem('inv_rows');
+    renderInvoiceTable();
+  }
 }
+
 function exportInvCSV() {
-  const rows = [['#','Date','Description','Subtotal (SAR)','VAT (SAR)','Total (SAR)','VAT Rate','Source']];
-  invRows.forEach((r,i) => rows.push([i+1,r.date,`"${(r.description||'').replace(/"/g,'""')}"`,r.subtotal.toFixed(2),r.vat.toFixed(2),r.total.toFixed(2),r.vatRate,r.source]));
-  const csv = rows.map(r => r.join(',')).join('\n');
-  const a = Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([csv],{type:'text/csv'})),download:'invoices.csv'});
+  if (!invRows.length) return;
+  let csv = 'Date,Description,Subtotal (SAR),VAT (SAR),Total (SAR),VAT Rate,File\n';
+  invRows.forEach(r => {
+    csv += `"${r.date}","${r.description}",${r.subtotal.toFixed(2)},${r.vat.toFixed(2)},${r.total.toFixed(2)},"${r.vatRate}","${r.file}"\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'invoices.csv';
   a.click();
+  URL.revokeObjectURL(url);
 }
 </script>
+
 </body>
 </html>
